@@ -1,0 +1,114 @@
+# AWS 3-Tier Web Application Infrastructure using Terraform
+
+![Terraform](https://img.shields.io/badge/Terraform-IaC-7B42BC?logo=terraform&logoColor=white)
+![AWS](https://img.shields.io/badge/AWS-3--Tier%20Architecture-232F3E?logo=amazon-aws&logoColor=white)
+![Security](https://img.shields.io/badge/Security-Least%20Privilege-brightgreen)
+
+A production-style, modular, and reusable **3-Tier Web Application Architecture** on AWS provisioned 100% using **Terraform**. This project demonstrates Infrastructure as Code (IaC) best practices, high availability across multiple Availability Zones, automated scaling, and strict network isolation.
+
+---
+
+## 📋 Table of Contents
+- [Problem Statement (Situation)](#-problem-statement-situation)
+- [Project Goals (Task)](#-project-goals-task)
+- [Architecture & Implementation (Action)](#-architecture--implementation-action)
+- [Key Outcomes (Result)](#-key-outcomes-result)
+- [Project Metrics](#-project-metrics)
+- [Repository Structure](#-repository-structure)
+- [Getting Started](#-getting-started)
+
+---
+
+## 🎯 Problem Statement (Situation)
+
+In many traditional environments, cloud infrastructure is deployed manually or managed inconsistently, leading to critical operational and security bottlenecks:
+* **Human Error & Drift:** Manual server provisioning introduces configuration drift across Dev, Staging, and Production environments.
+* **Weak Network Isolation:** Placing compute and database resources in public subnets exposes critical assets directly to the internet.
+* **Manual Scaling:** Applications fail to handle sudden traffic spikes without manual intervention.
+* **Lack of Reproducibility:** Without Infrastructure as Code (IaC), recreating or tearing down environments takes hours instead of minutes.
+
+---
+
+## 🚀 Project Goals (Task)
+
+The objective of this project was to architect and automate a secure, scalable, and fault-tolerant **3-Tier AWS Infrastructure** using Terraform so that:
+* Entire environments can be provisioned or destroyed with a single command.
+* Application servers and databases remain completely isolated in private subnets.
+* Incoming traffic is automatically load-balanced and compute capacity scales dynamically.
+* The codebase follows enterprise-grade modularity, tagging, and security standards.
+
+---
+
+## 🏗️ Architecture & Implementation (Action)
+
+The infrastructure is organized into **5 decoupled Terraform modules** spanning **2 Availability Zones** for high availability:
+
+### 1. Networking Layer (`modules/vpc`)
+* **Custom VPC:** `10.0.0.0/16` CIDR block with DNS support enabled.
+* **Subnets:** 2 Public Subnets (for ALB & NAT Gateway) and 2 Private Subnets (for EC2 & RDS) distributed across 2 Availability Zones.
+* **Routing:** Internet Gateway (IGW) for public ingress/egress, NAT Gateway for secure outbound internet access from private subnets, and dedicated route tables.
+
+### 2. Security Layer (`modules/security`)
+Implemented strict **least-privilege Security Groups** controlling traffic flow between tiers:
+* **ALB Security Group:** Allows inbound HTTP (`80`) and HTTPS (`443`) from the internet (`0.0.0.0/0`).
+* **Application Security Group:** Allows inbound traffic *only* from the ALB Security Group.
+* **Database Security Group:** Allows inbound MySQL (`3306`) traffic *only* from the Application Security Group.
+
+### 3. Compute Layer (`modules/compute`)
+* **Application Load Balancer (ALB):** Deployed in public subnets to distribute incoming traffic evenly across healthy targets.
+* **Launch Template:** Configured with **Amazon Linux 2023** and automated **Nginx** bootstrapping via user data.
+* **Auto Scaling Group (ASG):** Deployed across private subnets (`Min: 2`, `Desired: 2`, `Max: 4`) for fault tolerance and automated horizontal scaling.
+
+### 4. Database Layer (`modules/database`)
+* **RDS MySQL 8.0:** Provisioned on `db.t3.micro` inside private subnets using a dedicated **DB Subnet Group**.
+* **Zero Public Exposure:** `publicly_accessible` is explicitly disabled; accessible strictly from the application tier.
+
+### 5. Storage Layer (`modules/s3`)
+* **Private S3 Bucket:** Configured for application assets/logs with **Versioning**, **Server-Side Encryption (SSE)**, and **Block Public Access** enabled.
+
+### Engineering Best Practices Applied
+* ✅ **Modular Design:** Reusable, isolated modules (`vpc`, `security`, `compute`, `database`, `s3`).
+* ✅ **Consistent Resource Tagging:** Standardized tags (`Environment`, `Project`, `ManagedBy`) across all resources.
+* ✅ **Clean Outputs & Secrets Handling:** Important endpoints (ALB DNS, RDS endpoint) exposed via outputs while sensitive credentials are marked `sensitive = true`.
+
+---
+
+## 🏆 Key Outcomes (Result)
+
+* **Zero Direct Exposure:** EC2 instances and the RDS database have **zero public IP exposure**; all user traffic enters strictly through the Application Load Balancer.
+* **High Availability & Resilience:** Multi-AZ deployment combined with Auto Scaling ensures uninterrupted availability during traffic spikes or instance failures.
+* **Rapid Provisioning:** Full stack deployment and teardown executed cleanly in minutes via Terraform CLI.
+* **Production-Ready Structure:** Clean separation of concerns makes the codebase easy to maintain, audit, and extend to multi-environment workflows.
+
+---
+
+## 📊 Project Metrics
+
+| Metric / Component | Specification / Value |
+| :--- | :--- |
+| **Total Terraform Modules** | 5 (`vpc`, `security`, `compute`, `database`, `s3`) |
+| **Availability Zones** | 2 |
+| **Subnets** | 4 Total (2 Public, 2 Private) |
+| **Compute (ASG)** | Amazon Linux 2023 + Nginx (Min: 2, Desired: 2, Max: 4) |
+| **Load Balancer** | 1 Application Load Balancer (Public) |
+| **Database** | 1 RDS MySQL 8.0 (`db.t3.micro`, Private) |
+| **Object Storage** | 1 Private S3 Bucket (Encrypted + Versioned) |
+| **Security Groups** | 3 Tiered Security Groups (Least Privilege) |
+| **Infrastructure as Code** | 100% Terraform |
+| **Public Access to EC2 / DB** | 0 (100% Private) |
+
+---
+
+## 📁 Repository Structure
+
+```text
+├── main.tf                 # Root module calling child modules
+├── variables.tf            # Input variable declarations
+├── outputs.tf              # ALB DNS, VPC ID, and key resource outputs
+├── terraform.tfvars        # Environment-specific variable values (gitignored)
+└── modules/
+    ├── vpc/                # VPC, Subnets, IGW, NAT Gateway, Route Tables
+    ├── security/           # ALB, App, and RDS Security Groups
+    ├── compute/            # ALB, Target Group, Launch Template, ASG
+    ├── database/           # RDS MySQL instance & DB Subnet Group
+    └── s3/                 # Private S3 bucket, encryption & versioning rules
